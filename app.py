@@ -1,20 +1,20 @@
 
-# ==========================================================
+# ============================================================
 # SOIL TEXTURE CLASSIFICATION SYSTEM
 # AE-201 COMPUTER PROGRAMMING LAB
 # DEPARTMENT OF AGRICULTURAL ENGINEERING
 # UET PESHAWAR
-# ==========================================================
+# ============================================================
 
 import streamlit as st
-import csv
-import os
 import matplotlib.pyplot as plt
+import csv
+import io
 from datetime import datetime
 
-# ----------------------------------------------------------
+# ------------------------------------------------------------
 # 1. PAGE CONFIGURATION
-# ----------------------------------------------------------
+# ------------------------------------------------------------
 
 st.set_page_config(
     page_title="Soil Texture Classification System",
@@ -23,11 +23,10 @@ st.set_page_config(
 )
 
 st.title("🌱 Soil Texture Classification System")
-
 st.subheader("USDA Soil Texture Calculator")
 
 st.write(
-    "A Python-based system for classifying soil "
+    "A Python-based system to determine soil texture "
     "using sand, silt and clay percentages."
 )
 
@@ -36,36 +35,63 @@ st.info(
     "Their total must equal 100%."
 )
 
-# ----------------------------------------------------------
+# ------------------------------------------------------------
 # 2. SOIL CLASSIFICATION FUNCTION
-# ----------------------------------------------------------
+# ------------------------------------------------------------
 
 def classify_soil(sand, silt, clay):
+    """
+    Classify soil using USDA major textural class rules.
+
+    Input:
+        Sand percentage
+        Silt percentage
+        Clay percentage
+
+    Output:
+        Soil texture class
+    """
+
+    if sand + silt + clay < 99.99 or sand + silt + clay > 100.01:
+        return "Invalid Total"
+
+    if min(sand, silt, clay) < 0:
+        return "Invalid Input"
 
     # Sand
-    if (silt + 1.5 * clay) < 15:
+    if silt + 1.5 * clay < 15:
         return "Sand"
 
     # Loamy Sand
-    elif (silt + 1.5 * clay) >= 15 and (
-        silt + 2 * clay
-    ) < 30:
+    elif silt + 1.5 * clay >= 15 and silt + 2 * clay < 30:
         return "Loamy Sand"
 
-    # Sandy Clay
-    elif clay >= 35 and sand > 45:
-        return "Sandy Clay"
+    # Sandy Loam
+    elif (
+        (7 <= clay < 20 and sand > 52)
+        or
+        (clay < 7 and silt < 50 and silt + 2 * clay >= 30)
+    ):
+        return "Sandy Loam"
 
-    # Silty Clay
-    elif clay >= 40 and silt >= 40:
-        return "Silty Clay"
+    # Loam
+    elif 7 <= clay < 27 and 28 <= silt < 50 and sand <= 52:
+        return "Loam"
 
-    # Clay
-    elif clay >= 40:
-        return "Clay"
+    # Silt Loam
+    elif (
+        (silt >= 50 and 12 <= clay < 27)
+        or
+        (50 <= silt < 80 and clay < 12)
+    ):
+        return "Silt Loam"
+
+    # Silt
+    elif silt >= 80 and clay < 12:
+        return "Silt"
 
     # Sandy Clay Loam
-    elif 20 <= clay < 35 and sand > 45 and silt < 28:
+    elif 20 <= clay < 35 and silt < 28 and sand > 45:
         return "Sandy Clay Loam"
 
     # Clay Loam
@@ -76,44 +102,43 @@ def classify_soil(sand, silt, clay):
     elif 27 <= clay < 40 and sand <= 20:
         return "Silty Clay Loam"
 
-    # Silt
-    elif silt >= 80 and clay < 12:
-        return "Silt"
+    # Sandy Clay
+    elif clay >= 35 and sand > 45:
+        return "Sandy Clay"
 
-    # Silt Loam
-    elif silt >= 50 and clay < 27:
-        return "Silt Loam"
+    # Silty Clay
+    elif clay >= 40 and silt >= 40:
+        return "Silty Clay"
 
-    # Loam
-    elif 7 <= clay < 27 and 28 <= silt < 50:
-        return "Loam"
-
-    # Sandy Loam
-    elif clay < 20 and sand > 52:
-        return "Sandy Loam"
+    # Clay
+    elif clay >= 40 and sand <= 45 and silt < 40:
+        return "Clay"
 
     else:
-        return "Boundary Case - Verify with USDA Calculator"
+        return "Boundary Case - Verify with USDA"
 
 
-# ----------------------------------------------------------
-# 3. USDA TEXTURAL TRIANGLE VISUALIZATION
-# ----------------------------------------------------------
+# ------------------------------------------------------------
+# 3. USDA SOIL TEXTURAL TRIANGLE
+# ------------------------------------------------------------
 
 def draw_triangle(sand=None, silt=None, clay=None):
 
+    height = 0.8660254
+
     fig, ax = plt.subplots(figsize=(8, 7))
 
-    height = 0.866
+    # Triangle coordinates
+    sand_point = (0, 0)
+    silt_point = (1, 0)
+    clay_point = (0.5, height)
 
-    # Triangle vertices:
-    # Sand = bottom left
-    # Silt = bottom right
-    # Clay = top
-
+    # Draw outer triangle
     ax.plot(
-        [0, 1, 0.5, 0],
-        [0, 0, height, 0],
+        [sand_point[0], silt_point[0], clay_point[0],
+         sand_point[0]],
+        [sand_point[1], silt_point[1], clay_point[1],
+         sand_point[1]],
         color="black",
         linewidth=2
     )
@@ -123,57 +148,65 @@ def draw_triangle(sand=None, silt=None, clay=None):
 
         p = value / 100
 
-        # Clay grid
+        # Constant clay lines
+        x1 = 0.5 * p
+        x2 = 1 - 0.5 * p
+        y = height * p
+
         ax.plot(
-            [0.5 * p, 1 - 0.5 * p],
-            [height * p, height * p],
+            [x1, x2],
+            [y, y],
             color="gray",
-            alpha=0.4
+            linewidth=0.6,
+            alpha=0.6
         )
 
-        # Sand grid
-        ax.plot(
-            [p, 0.5 + 0.5 * p],
-            [0, height * (1 - p)],
-            color="gray",
-            alpha=0.4
-        )
-
-        # Silt grid
+        # Constant sand lines
         ax.plot(
             [1 - p, 0.5 * (1 - p)],
             [0, height * (1 - p)],
             color="gray",
-            alpha=0.4
+            linewidth=0.6,
+            alpha=0.6
         )
 
-    # Class labels (illustrative positions)
-    labels = {
-        "Clay": (0.50, 0.76),
-        "Sandy Clay": (0.27, 0.57),
-        "Silty Clay": (0.73, 0.57),
-        "Clay Loam": (0.50, 0.43),
-        "Sandy Clay Loam": (0.25, 0.37),
-        "Silty Clay Loam": (0.75, 0.37),
-        "Loam": (0.50, 0.27),
-        "Sandy Loam": (0.23, 0.19),
-        "Silt Loam": (0.77, 0.19),
-        "Loamy Sand": (0.13, 0.07),
-        "Sand": (0.04, 0.025),
-        "Silt": (0.96, 0.025)
-    }
+        # Constant silt lines
+        ax.plot(
+            [p, 0.5 * (1 - p)],
+            [0, height * (1 - p)],
+            color="gray",
+            linewidth=0.6,
+            alpha=0.6
+        )
 
-    for name, position in labels.items():
+    # Add percentage labels
+    for value in range(10, 100, 10):
+
+        p = value / 100
+
         ax.text(
-            position[0],
-            position[1],
-            name,
-            fontsize=7,
-            ha="center",
-            color="darkgreen"
+            0.5 * p - 0.045,
+            height * p,
+            str(value),
+            fontsize=7
         )
 
-    # Plot entered sample
+        ax.text(
+            1 - 0.5 * p + 0.01,
+            height * p,
+            str(100 - value),
+            fontsize=7
+        )
+
+        ax.text(
+            1 - p,
+            -0.035,
+            str(100 - value),
+            fontsize=7,
+            ha="center"
+        )
+
+    # Plot soil sample
     if sand is not None:
 
         x = (silt + 0.5 * clay) / 100
@@ -183,17 +216,57 @@ def draw_triangle(sand=None, silt=None, clay=None):
             x,
             y,
             color="red",
-            s=100,
-            marker="o",
-            label="Your Soil Sample",
-            zorder=5
+            edgecolors="black",
+            s=110,
+            zorder=5,
+            label="Your Soil Sample"
         )
 
         ax.legend(loc="upper right")
 
-    ax.text(-0.04, -0.04, "100% Sand", fontsize=9)
-    ax.text(0.88, -0.04, "100% Silt", fontsize=9)
-    ax.text(0.43, height + 0.04, "100% Clay", fontsize=9)
+    # Axis labels
+    ax.text(
+        -0.08, 0.42,
+        "Clay (%)",
+        rotation=60,
+        fontsize=10,
+        fontweight="bold"
+    )
+
+    ax.text(
+        0.78, 0.42,
+        "Silt (%)",
+        rotation=-60,
+        fontsize=10,
+        fontweight="bold"
+    )
+
+    ax.text(
+        0.5, -0.09,
+        "Sand (%)",
+        ha="center",
+        fontsize=10,
+        fontweight="bold"
+    )
+
+    ax.text(
+        0.5, height + 0.035,
+        "100% Clay",
+        ha="center",
+        fontsize=9
+    )
+
+    ax.text(
+        -0.03, -0.04,
+        "100% Sand",
+        fontsize=9
+    )
+
+    ax.text(
+        0.85, -0.04,
+        "100% Silt",
+        fontsize=9
+    )
 
     ax.set_title(
         "USDA Soil Textural Triangle",
@@ -201,39 +274,46 @@ def draw_triangle(sand=None, silt=None, clay=None):
         fontweight="bold"
     )
 
-    ax.set_xlim(-0.1, 1.1)
-    ax.set_ylim(-0.1, 1.0)
+    ax.set_xlim(-0.16, 1.16)
+    ax.set_ylim(-0.13, 1.0)
     ax.set_aspect("equal")
     ax.axis("off")
 
     return fig
 
 
-# ----------------------------------------------------------
-# 4. DISPLAY TEXTURAL TRIANGLE
-# ----------------------------------------------------------
+# ------------------------------------------------------------
+# 4. DISPLAY TRIANGLE
+# ------------------------------------------------------------
 
 st.divider()
 
 st.header("📐 USDA Soil Textural Triangle")
 
 st.write(
-    "The triangle represents the relationship "
-    "between sand, silt and clay percentages."
+    "The soil textural triangle represents the "
+    "relationship between sand, silt and clay."
+)
+
+st.caption(
+    "The triangular grid shows percentage relationships. "
+    "The red point represents the entered soil sample."
 )
 
 triangle = draw_triangle()
 
 st.pyplot(triangle)
 
-st.caption(
-    "Class labels are illustrative. Use the official "
-    "USDA triangle for exact boundary verification."
+# Official reference
+st.markdown(
+    "[Open official USDA-NRCS Soil Texture Calculator]"
+    "(https://www.nrcs.usda.gov/resources/"
+    "education-and-teaching-materials/soil-texture-calculator)"
 )
 
-# ----------------------------------------------------------
-# 5. INPUT SECTION
-# ----------------------------------------------------------
+# ------------------------------------------------------------
+# 5. USER INPUT SECTION
+# ------------------------------------------------------------
 
 st.divider()
 
@@ -270,17 +350,17 @@ st.metric(
     f"{total:.2f}%"
 )
 
-# ----------------------------------------------------------
-# 6. CLASSIFICATION AND VALIDATION
-# ----------------------------------------------------------
+# ------------------------------------------------------------
+# 6. CLASSIFY SOIL
+# ------------------------------------------------------------
 
 if st.button("Classify Soil", type="primary"):
 
     if abs(total - 100) > 0.01:
 
         st.error(
-            "Invalid Input! Sand, silt and clay "
-            "must add up to 100%."
+            "Invalid Input! The total of sand, silt "
+            "and clay must equal 100%."
         )
 
     else:
@@ -289,152 +369,157 @@ if st.button("Classify Soil", type="primary"):
 
         st.subheader("Classification Result")
 
-        st.success(f"Soil Texture: {result}")
+        if result.startswith("Boundary Case"):
 
-        st.write(f"Sand: {sand}%")
-        st.write(f"Silt: {silt}%")
-        st.write(f"Clay: {clay}%")
-
-        # Display triangle with sample point
-        st.subheader("Your Sample on the Triangle")
-
-        sample_triangle = draw_triangle(
-            sand, silt, clay
-        )
-
-        st.pyplot(sample_triangle)
-
-        # Save result
-        if result != "Boundary Case - Verify with USDA Calculator":
-
-            filename = "soil_results.csv"
-            file_exists = os.path.exists(filename)
-
-            try:
-
-                with open(
-                    filename,
-                    "a",
-                    newline=""
-                ) as file:
-
-                    writer = csv.writer(file)
-
-                    if not file_exists:
-                        writer.writerow([
-                            "Date and Time",
-                            "Sand",
-                            "Silt",
-                            "Clay",
-                            "Soil Texture"
-                        ])
-
-                    writer.writerow([
-                        datetime.now().strftime(
-                            "%Y-%m-%d %H:%M:%S"
-                        ),
-                        sand,
-                        silt,
-                        clay,
-                        result
-                    ])
-
-                st.success("Result saved successfully!")
-
-            except OSError:
-
-                st.warning(
-                    "Could not save the result."
-                )
+            st.warning(result)
 
         else:
 
-            st.warning(
-                "Please verify this boundary case "
-                "using the official USDA calculator."
+            st.success(
+                f"Your Soil Texture Class: {result}"
             )
 
+        st.write("Sand:", sand, "%")
+        st.write("Silt:", silt, "%")
+        st.write("Clay:", clay, "%")
 
-# ----------------------------------------------------------
+        # Display sample point on triangle
+        st.subheader("Your Soil Sample on Triangle")
+
+        sample_fig = draw_triangle(
+            sand, silt, clay
+        )
+
+        st.pyplot(sample_fig)
+
+        plt.close(sample_fig)
+
+        # Save successful classification
+        if not result.startswith("Boundary Case"):
+
+            if "records" not in st.session_state:
+                st.session_state.records = []
+
+            record = [
+                datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                sand,
+                silt,
+                clay,
+                result
+            ]
+
+            st.session_state.records.append(record)
+
+            st.success("Result saved in this session!")
+
+
+# ------------------------------------------------------------
 # 7. SAMPLE TESTING
-# ----------------------------------------------------------
+# ------------------------------------------------------------
 
 st.divider()
 
-st.header("🧪 Test Soil Samples")
+st.header("🧪 Test Different Soil Samples")
 
 samples = [
-    (90, 5, 5),
-    (40, 40, 20),
-    (20, 60, 20),
-    (55, 15, 30),
-    (10, 10, 80),
-    (30, 30, 40)
+    [90, 5, 5],
+    [80, 15, 5],
+    [40, 40, 20],
+    [5, 90, 5],
+    [55, 15, 30],
+    [20, 20, 60]
 ]
 
 if st.button("Run Sample Tests"):
 
     for index, sample in enumerate(samples, 1):
 
-        s, si, c = sample
+        s = sample[0]
+        si = sample[1]
+        c = sample[2]
 
         result = classify_soil(s, si, c)
 
         st.write(
-            f"Sample {index}: Sand={s}%, "
-            f"Silt={si}%, Clay={c}%"
+            f"Sample {index}: "
+            f"Sand={s}%, Silt={si}%, Clay={c}%"
         )
 
-        st.write(f"Result: {result}")
+        st.write(f"Classification: {result}")
 
         st.divider()
 
 
-# ----------------------------------------------------------
+# ------------------------------------------------------------
 # 8. DOWNLOAD RESULTS
-# ----------------------------------------------------------
+# ------------------------------------------------------------
 
 st.header("📥 Download Soil Records")
 
-if os.path.exists("soil_results.csv"):
+if (
+    "records" in st.session_state
+    and len(st.session_state.records) > 0
+):
 
-    with open("soil_results.csv", "rb") as file:
+    output = io.StringIO()
 
-        st.download_button(
-            label="Download CSV Results",
-            data=file,
-            file_name="soil_results.csv",
-            mime="text/csv"
-        )
+    writer = csv.writer(output)
+
+    writer.writerow([
+        "Date and Time",
+        "Sand (%)",
+        "Silt (%)",
+        "Clay (%)",
+        "Soil Texture"
+    ])
+
+    writer.writerows(st.session_state.records)
+
+    st.download_button(
+        label="Download Soil Results (CSV)",
+        data=output.getvalue(),
+        file_name="soil_results.csv",
+        mime="text/csv"
+    )
 
 else:
 
     st.info(
-        "No saved results available yet. "
-        "Classify a soil sample first."
+        "No records available. Classify a soil sample first."
     )
 
 
-# ----------------------------------------------------------
+# ------------------------------------------------------------
 # 9. PROJECT INFORMATION
-# ----------------------------------------------------------
+# ------------------------------------------------------------
 
 st.divider()
 
 st.header("About This Project")
 
 st.write(
-    "This project is developed for the AE-201 "
-    "Computer Programming Lab at the Department "
-    "of Agricultural Engineering, UET Peshawar."
+    "This project is developed for AE-201 "
+    "Computer Programming Lab."
 )
 
 st.write(
-    "It demonstrates Python variables, conditional "
-    "statements, functions, loops, lists, file handling "
-    "and input validation."
+    "Department of Agricultural Engineering, "
+    "University of Engineering and Technology, Peshawar."
+)
+
+st.write(
+    "Programming concepts used:"
+)
+
+st.write(
+    "1. Variables and data types\n"
+    "2. Conditional statements\n"
+    "3. Functions\n"
+    "4. Loops\n"
+    "5. Lists\n"
+    "6. File handling"
 )
 
 st.caption(
-    "Developed by: Kashif Ali | UET Peshawar | Fall 2026"
+    "Developed by Kashif Ali | UET Peshawar | Fall 2026"
 )
